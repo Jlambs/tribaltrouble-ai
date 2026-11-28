@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -50,7 +51,11 @@ public final class Batch {
     public static final String LOGS_ALL = "all";
     /** Setup.logs: only the games team A did not win keep their AI logs; the others' are deleted once recorded. */
     public static final String LOGS_LOST = "lost";
-    /** A run is aborted once this many games in a row, from its first game on, ended with {@link End#error}. */
+    /**
+     * A run is aborted once this many games in a row, from its first game on, ended with {@link End#error}, not
+     * counting
+     * the games whose map could not be made ({@link End#NO_MAP}), which say nothing about the build or the AIs.
+     */
     private static final int ERRORS_TO_ABORT = 3;
 
     private Batch() {
@@ -173,11 +178,18 @@ public final class Batch {
         private final @NonNull List<WorkerProcess> live = new ArrayList<>();
         /** Why the run was aborted; the first reason wins. */
         private final @NonNull AtomicReference<String> abort_reason = new AtomicReference<>();
+        /**
+         * The problem of each map code whose map could not be made: every rotation of a map makes the same map, so its
+         * other games get the same row without a worker.
+         */
+        private final @NonNull Map<String, String> no_maps = new ConcurrentHashMap<>();
 
         // the progress counts, guarded by this (record)
         private int done;
         private int failed;
         private int errors;
+        /** The failed games whose map could not be made, which never abort the run. */
+        private int unmade;
         private int wins;
         private int losses;
         private int draws;
@@ -278,6 +290,11 @@ public final class Batch {
                     if (job == null) {
                         break;
                     }
+                    String no_map = no_maps.get(job.mapcode());
+                    if (no_map != null) {
+                        record(Match.noMapRow(job, snap, no_map), results);
+                        continue;
+                    }
                     if (worker == null) {
                         worker = start(index);
                         if (worker == null) {
@@ -292,11 +309,14 @@ public final class Batch {
                         row = deadWorkerRow(job, worker, index);
                     }
                     record(row, results);
+                    if (End.noMap(row)) {
+                        no_maps.putIfAbsent(job.mapcode(), String.valueOf(row.get("problem")));
+                    }
                     if (lost_only && "win".equals(row.get("result"))) {
                         deleteAiLogs(job);
                     }
                     worker.games++;
-                    if (!End.endedNormally(row) || worker.games >= GAMES_PER_WORKER) {
+                    if (!End.workerIntact(row) || worker.games >= GAMES_PER_WORKER) {
                         worker.close();
                         worker = null;
                     }
@@ -365,13 +385,18 @@ public final class Batch {
             printProgress(row, result);
         }
 
-        /** Counts a failed game (under record's lock); aborts once the run's first games all ended with an error. */
+        /**
+         * Counts a failed game (under record's lock); aborts once the run's first games all ended with an error, those
+         * without a map left out.
+         */
         private void countFailure(@NonNull Map<String, Object> row) {
             failed++;
-            if (End.of(row.get("end")) == End.error) {
+            if (End.noMap(row)) {
+                unmade++;
+            } else if (End.of(row.get("end")) == End.error) {
                 errors++;
-                if (errors == done && done >= ERRORS_TO_ABORT) {
-                    abort("the first " + done + " games could not be played: " + row.get("problem"));
+                if (errors == done - unmade && errors >= ERRORS_TO_ABORT) {
+                    abort("the first " + errors + " games could not be played: " + row.get("problem"));
                 }
             }
         }

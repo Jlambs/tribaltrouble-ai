@@ -23,9 +23,17 @@ public enum End {
     hang,
     /**
      * The game could not be played as set up: an AI failed to start or to link against the engine, the worker JVM
-     * died, or the harness failed. When the first games of a run all end this way, the rest would too.
+     * died, the harness failed, or the game's map generator could not make the map ({@link #NO_MAP}). When the first
+     * games of a run all end this way, not counting those without a map, the rest would too.
      */
     error;
+
+    /**
+     * The result row field, true, of an error game whose map the game's map generator could not make (on small maps,
+     * no building ground for every start of many players). That depends only on the map and the number of players,
+     * which every rotation of a map shares, never on the build or the AIs.
+     */
+    public static final String NO_MAP = "noMap";
 
     /** Whether the game played to its end, so it counts and its JVM's static engine state is intact. */
     public boolean normal() {
@@ -46,5 +54,18 @@ public enum End {
     public static boolean endedNormally(@NonNull Map<String, Object> row) {
         End end = of(row.get("end"));
         return end != null && end.normal();
+    }
+
+    /** Whether result row {@code row} is a game whose map could not be made ({@link #NO_MAP}). */
+    public static boolean noMap(@NonNull Map<String, Object> row) {
+        return Boolean.TRUE.equals(row.get(NO_MAP));
+    }
+
+    /**
+     * Whether the worker JVM of result row {@code row} can play another game: its game played to its end, or never
+     * started because its map could not be made, which leaves no engine state behind.
+     */
+    public static boolean workerIntact(@NonNull Map<String, Object> row) {
+        return endedNormally(row) || noMap(row);
     }
 }

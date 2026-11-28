@@ -324,13 +324,17 @@ public final class Summary {
         return index < 0 ? MAP_ORDER.size() : index;
     }
 
-    /** The first failed games with their problem. */
+    /** The first failed games with their problem, those whose map could not be made last. */
     private static void printFailed(@NonNull PrintWriter out, @NonNull List<Map<String, Object>> failed) {
         if (failed.isEmpty()) {
             return;
         }
-        out.printf(Locale.ROOT, "!!! %d games failed (not counted):%n", failed.size());
-        for (Map<String, Object> row : failed.stream().limit(FAILED_GAMES).toList()) {
+        long no_map = failed.stream().filter(End::noMap).count();
+        String unmade = no_map == 0 ? "" : ", " + no_map + " of them on maps the game could not make";
+        out.printf(Locale.ROOT, "!!! %d games failed (not counted)%s:%n", failed.size(), unmade);
+        List<Map<String, Object>> listed = failed.stream().sorted(Comparator.comparing(End::noMap)).limit(
+                FAILED_GAMES).toList();
+        for (Map<String, Object> row : listed) {
             out.printf(Locale.ROOT, "  %s %s: %s%n", row.get("key"), row.get("end"), row.get("problem"));
         }
     }

@@ -243,9 +243,10 @@ players in all. Quote it.
 - **More than 12 players** goes beyond the skirmish menu, which stops at 12; the engine plays them the same way, starts
   close together on smaller maps included. A run notes (`!!`) when its maps are more crowded than any menu game (12
   players on a small map, as crowded as 24 on a medium one), and plays them as they are. Small maps have no room for
-  every start of more than about 16 players on some seeds (5 in 12 at 32 players, every one tried from 56): the game's
-  map generator fails on them, their games are failed rows, and a run notes that too. Medium, large and huge maps
-  take all 64 (none of 24 medium or 24 large maps failed). Such games take more: a map is as many games as there are
+  every start of more than about 16 players on some seeds (8 in 24 at 32 players, 18 in 24 at 64): the game's map
+  generator fails on them, and a run notes that too. Their games are failed rows that do not stop the run, and a map
+  that could not be made is tried once. Medium, large and huge maps take all 64 (none of 24 medium or 24 large maps
+  failed). Such games take more: a map is as many games as there are
   players (`--seeds 1..60` with 32 players is 1920 games; `--side` plays one start), a 16 vs 16 game costs about
   20-30 s of CPU and a 32 vs 32 game of hards about 30 s (6100 units at most), and each worker gets a 1 GB heap.
 
@@ -538,6 +539,9 @@ What the messages mean:
   or `the replay worker died; see ...`: read that log. `glfwInit failed` or an OpenAL error there (only with
   `-Dcom.oddlabs.tt.headless=false`) means that needs a desktop session with GL 4.1 and an audio device.
 - `ai_init` errors: the AI's constructor threw (often an unknown param), with the stack in `g/<key>.err`.
+- `map: the game's map generator failed for N players`: the map has too little building ground for every start
+  (small maps with more than about 16 players). The game cannot make it either; the run plays on with its other
+  maps.
 - `$'\r': command not found` in Git Bash: `aisim.sh` was checked out with CRLF line endings. The repository's
   `.gitattributes` keeps `*.sh` files LF; delete `aisim.sh` and run `git checkout aisim.sh` to get it back with LF.
 
@@ -632,7 +636,7 @@ and the others play on. The game ends at the first match:
 | `timeout` | At `--minutes`: every team still standing shares first place, whoever is ahead, so only beating every opponent wins. The row still records the margin of team A over the strongest standing team against it, as a measure of who was ahead; it decides nothing. |
 | `crash` | An exception escaped an AI or the engine. |
 | `hang` | No simulation tick for 120 s of CPU or 600 s of wall time (an endless loop). |
-| `error` | The game could not be played: an AI could not be created (`ai_init`), an AI was compiled against an engine with other methods (`link error`), or the worker died. A run stops early when its first 3 games all end this way. |
+| `error` | The game could not be played: an AI could not be created (`ai_init`), an AI was compiled against an engine with other methods (`link error`), the worker died, or the game's map generator could not make the map (`map:`, with `noMap` true: small maps with no building ground for every start of many players). A run stops early when its first 3 games all end this way, not counting those without a map. A map that could not be made is tried once: its other rotations get the same row without a worker. |
 
 `crash`, `hang` and `error` games **are not counted**; the summary lists them and the command exits 1.
 
@@ -701,7 +705,8 @@ cpu`.
   summed over its players, `aiError` (its first swallowed error) and `counters`.
 - Crash, `ai_init` and `link error` rows have every field, with the results, places and scores null. Hang,
   dead-worker and harness-error rows have only the fields up to `perturb` plus `end winnerTeam t result problem
-  replay`.
+  replay`; rows of games whose map could not be made have those fields and `noMap`, true (since 2026-11-28; no other
+  row has it).
 - `t` is the game length in game seconds, `wall` the wall-clock time and `cpu` the simulation thread's CPU time
   (unlike `wall`, not slowed by other load), all in seconds. `minutes`, `out`, `kd30` and `w15` count game time
   too.

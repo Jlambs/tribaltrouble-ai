@@ -88,14 +88,31 @@ record ClientWorld(@NonNull World world, @NonNull Landscape landscape) implement
         return new ClientWorld(newWorld(job, landscape), landscape);
     }
 
-    /** The map as TerrainMenu passes the menu settings: the seed squared, fixed start positions, no archipelago. */
+    /**
+     * The map as TerrainMenu passes the menu settings: the seed squared, fixed start positions, no archipelago. Throws
+     * {@link NoMapException} when the game's map generator fails.
+     */
     private static @NonNull Landscape newLandscape(@NonNull Job job) {
         float hills = job.hills() / 10f;
         float trees = job.trees() / 10f;
         float supplies = job.supplies() / 10f;
         int landscape_seed = landscapeSeed(job);
-        return new Landscape(job.slots(), job.meters(), job.terrainType(), detailAlpha(), hills, trees, supplies,
-                landscape_seed, STARTING_UNITS, 0f, false);
+        try {
+            return new Landscape(job.slots(), job.meters(), job.terrainType(), detailAlpha(), hills, trees, supplies,
+                    landscape_seed, STARTING_UNITS, 0f, false);
+        } catch (RuntimeException e) {
+            throw new NoMapException(job, e);
+        }
+    }
+
+    /**
+     * The game's map generator could not make a job's map, as on small maps that have no building ground for every
+     * start of many players (Landscape.generateUnitLocations). It leaves no engine state behind.
+     */
+    static final class NoMapException extends RuntimeException {
+        NoMapException(@NonNull Job job, @NonNull RuntimeException cause) {
+            super("the game's map generator failed for " + job.slots() + " players: " + cause, cause);
+        }
     }
 
     /** TerrainMenu's landscape seed: the seed squared. Decorations scatter with it too (IslandGenerator). */

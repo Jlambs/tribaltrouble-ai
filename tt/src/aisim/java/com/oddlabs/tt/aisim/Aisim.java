@@ -129,7 +129,7 @@ public final class Aisim {
     private static final int MAX_MINUTES = 600;
     private static final int MAX_RUN_NAME = 40;
     /**
-     * The most players every small map tried (12 seeds) has room for. Past it, the game's map generator finds no
+     * The most players every small map tried (24 seeds) has room for. Past it, the game's map generator finds no
      * building ground for some starts (Landscape.generateUnitLocations) and fails, on more maps the more players.
      */
     private static final int SMALL_MAP_ROOM = 16;
@@ -398,8 +398,8 @@ public final class Aisim {
         if (lineup.size() > SMALL_MAP_ROOM && crowded.contains(Job.SIZES.get(0))) {
             System.out.println("!! " + lineup.size() + """
                      players do not fit on every small map: the game's map generator fails on those that have too \
-                    little building ground for every start (5 in 12 at 32 players, every one tried from 56), and \
-                    their games are failed rows""");
+                    little building ground for every start (8 in 24 at 32 players, 18 in 24 at 64): their \
+                    games are failed rows, and the run plays on""");
         }
     }
 

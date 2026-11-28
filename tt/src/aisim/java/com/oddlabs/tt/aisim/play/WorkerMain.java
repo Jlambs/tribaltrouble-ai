@@ -65,13 +65,16 @@ public final class WorkerMain {
             Map<String, Object> row;
             try {
                 row = Match.run(job, snap);
+            } catch (ClientWorld.NoMapException e) {
+                e.printStackTrace();
+                row = Match.noMapRow(job, snap, "map: " + e.getMessage());
             } catch (IOException | RuntimeException | Error e) {
                 e.printStackTrace();
                 row = Match.errorRow(job, snap, End.error, "harness: " + e, 0, 0);
             }
             current = null;
             answer(protocol, game, row);
-            if (!End.endedNormally(row)) {
+            if (!End.workerIntact(row)) {
                 System.exit(3);
             }
         }

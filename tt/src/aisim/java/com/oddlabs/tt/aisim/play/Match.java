@@ -620,6 +620,13 @@ final class Match {
         return row;
     }
 
+    /** The error row of a game whose map could not be made ({@link End#NO_MAP}), for the reason {@code problem}. */
+    static @NonNull Map<String, Object> noMapRow(@NonNull Job job, @NonNull String snapshot, @NonNull String problem) {
+        Map<String, Object> row = errorRow(job, snapshot, End.error, problem, 0, 0);
+        row.put(End.NO_MAP, true);
+        return row;
+    }
+
     /**
      * The world ticks played, next to t, at a game speed other than normal, where t (game seconds) is not ticks / 50.
      * Rows of such runs from before the harness counted game time have a speed but no ticks, and t in ticks / 50.
