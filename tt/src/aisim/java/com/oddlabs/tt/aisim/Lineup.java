@@ -29,7 +29,7 @@ final class Lineup {
      * The most players a harness game has. The skirmish menu stops at 12 (MatchmakingServerInterface.MAX_PLAYERS);
      * the engine itself takes more, and ClientWorld colours the players past the menu's palette.
      */
-    static final int MAX_PLAYERS = 32;
+    static final int MAX_PLAYERS = 64;
     /** The word between two teams. */
     private static final String VERSUS = "vs";
     /** One player: SPEC[/RACE][*COUNT], the race and count read from the end, so SPEC may hold anything else. */

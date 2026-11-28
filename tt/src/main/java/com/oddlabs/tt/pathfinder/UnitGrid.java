@@ -23,8 +23,13 @@ public final class UnitGrid {
     public static final int TAG_EMPTY = 0;
     /** A cell whose occupant is no Selectable (trees, rocks, supplies). */
     public static final int TAG_OTHER = 1;
-    /** A cell whose occupant is a Selectable of team t (PlayerInfo.TEAM_NEUTRAL is -1) has tag TAG_TEAM + t. */
+    /**
+     * A cell whose occupant is a Selectable of team t (PlayerInfo.TEAM_NEUTRAL is -1) has tag TAG_TEAM + t, up to
+     * {@link #TAG_TEAMS_SHARED}.
+     */
     private static final int TAG_TEAM = 3;
+    /** The last tag a mask has a bit for, which every team from TAG_TEAMS_SHARED - TAG_TEAM on shares. */
+    private static final int TAG_TEAMS_SHARED = Long.SIZE - 1;
     /** The tags of cells whose occupant is a Selectable, for {@link ScanFilter#tagMask}. */
     public static final long SELECTABLE_TAG_MASK = -1L << (TAG_TEAM - 1);
 
@@ -173,9 +178,13 @@ public final class UnitGrid {
     private static int tagOf(@NonNull Occupant occupant) {
         if (!(occupant instanceof Selectable<?> selectable))
             return TAG_OTHER;
-        int tag = TAG_TEAM + selectable.getOwner().getPlayerInfo().getTeam();
-        assert tag >= TAG_TEAM - 1 && tag < Long.SIZE : tag;
+        int tag = teamTag(selectable.getOwner().getPlayerInfo().getTeam());
+        assert tag >= TAG_TEAM - 1 : tag;
         return tag;
+    }
+
+    private static int teamTag(int team) {
+        return Math.min(TAG_TEAM + team, TAG_TEAMS_SHARED);
     }
 
     /** The tags of the cells a Selectable of {@code team} can attack: enemies, as Player.isEnemy has them. */
@@ -183,7 +192,9 @@ public final class UnitGrid {
         if (team == PlayerInfo.TEAM_NEUTRAL)
             return 0; // at peace with everyone
         long teams = -1L << TAG_TEAM; // every team but the neutral one
-        return teams & ~(1L << (TAG_TEAM + team));
+        int tag = teamTag(team);
+        // the shared tag also marks other teams' cells, which hold enemies
+        return tag == TAG_TEAMS_SHARED ? teams : teams & ~(1L << tag);
     }
 
     public static float coordinateFromGrid(int g) {

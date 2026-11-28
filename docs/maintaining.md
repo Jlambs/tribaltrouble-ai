@@ -51,7 +51,7 @@ These are the places a merge from upstream can conflict. On any conflict, take u
 | `tt/src/main/java/com/oddlabs/tt/viewer/WorldViewer.java` | Three lines: the import of `com.oddlabs.tt.aikit.harness.PlayTest`; the Hard slot `case PlayerSlot.AI_HARD -> ai = PlayTest.hardAi(player, unit_info, ingame_info, world_params);` (upstream creates `new AdvancedAI(player, unit_info, AdvancedAI.DIFFICULTY_HARD)`); and `PlayTest.leave(world);` as the first line of `close()`. For every game except an `./aisim.sh gui` play-test they change nothing. |
 | `tt/src/main/java/com/oddlabs/tt/landscape/HeightMap.java` | `computeInterpolatedHeight` wraps coordinates without float remainders: bit for bit the same results (the comment there proves it), games about 22% faster. A candidate for an upstream pull request; once upstream has it, this row goes away. |
 | `tt/src/main/java/com/oddlabs/tt/model/behaviour/HuntController.java`, `AttackController.java`, `GatherController.java` and `tt/src/main/java/com/oddlabs/tt/model/BuildProductionContainer.java` | Read-only getters for AIs: `getTarget()` (the unit a hunter or attacker is after), `getSupply()` (the resource a gatherer works) and `isInfinite()` (whether an armory's weapon order is endless). The frozen `@ultra` and `@fable` call them. |
-| `tt/src/main/java/com/oddlabs/tt/global/Headless.java` (new) and the `Headless.ENABLED` branches in `model/Element.java`, `model/Model.java`, `model/AttackScanFilter.java`, `model/RacesResources.java`, `pathfinder/UnitGrid.java`, `pathfinder/ScanFilter.java`, `pathfinder/FindOccupantFilter.java`, `animation/AnimationManager.java`, `particle/Particle.java`, `particle/LinearEmitter.java`, `particle/ParametricEmitter.java`, `render/RenderQueues.java`, `audio/AudioFile.java`, `landscape/HeightMap.java`, `resource/BlendInfo.java` and `resource/StructureBlend.java` | Headless mode, which harness workers turn on with `-Dcom.oddlabs.tt.headless=true`. They skip what only drawing and sound read (the element tree, the heights and bounds of models, particle motion, GPU and OpenAL resources), and scan for enemies (over a byte grid that tags each cell with what occupies it: nothing, a non-Selectable, or a Selectable of team t) and keep the animation list with cheaper structures that give the same results in the same order. Workers then take about a third of the memory and games about 40% less CPU. The game never sets the flag, which is a constant, so for the game these branches are dead code. On a conflict, take upstream's version and put the branch back. Headless must play every game the same as the game does: after such a merge, run [the headless check](#checking-the-harness-itself). |
+| `tt/src/main/java/com/oddlabs/tt/global/Headless.java` (new) and the `Headless.ENABLED` branches in `model/Element.java`, `model/Model.java`, `model/AttackScanFilter.java`, `model/RacesResources.java`, `pathfinder/UnitGrid.java`, `pathfinder/ScanFilter.java`, `pathfinder/FindOccupantFilter.java`, `animation/AnimationManager.java`, `particle/Particle.java`, `particle/LinearEmitter.java`, `particle/ParametricEmitter.java`, `render/RenderQueues.java`, `audio/AudioFile.java`, `landscape/HeightMap.java`, `resource/BlendInfo.java` and `resource/StructureBlend.java` | Headless mode, which harness workers turn on with `-Dcom.oddlabs.tt.headless=true`. They skip what only drawing and sound read (the element tree, the heights and bounds of models, particle motion, GPU and OpenAL resources), and scan for enemies (over a byte grid that tags each cell with what occupies it: nothing, a non-Selectable, or a Selectable of team t, where teams 60 and up share the last tag of a 64-bit mask) and keep the animation list with cheaper structures that give the same results in the same order. Workers then take about a third of the memory and games about 40% less CPU. The game never sets the flag, which is a constant, so for the game these branches are dead code. On a conflict, take upstream's version and put the branch back. Headless must play every game the same as the game does: after such a merge, run [the headless check](#checking-the-harness-itself). |
 | `tt/src/main/java/com/oddlabs/tt/pathfinder/GridNode.java`, `AStarAlgorithm.java`, `GridPathFinder.java`, `RegionPathFinder.java`, `TargetGridPathFinder.java`, `FinderFilter.java`, `FinderTrackerAlgorithm.java` and `tt/src/main/java/com/oddlabs/tt/model/SupplyFinder.java` | Path finding with the same results, a little faster: the grid search keeps its window's offset once instead of in every node it touches and looks a node's region up once; a gatherer checks each step whether its target region still holds a supply without finding the closest one, and finds the closest with loops instead of streams (the same first of equals). Games about 3% faster. |
 | `tt/src/main/java/com/oddlabs/tt/util/BezierPath.java` | The control points and the current point are fields instead of small arrays: the same arithmetic, bit for bit, and one object instead of seven to reach per moving unit per tick. A candidate for an upstream pull request. |
 | `tt/src/main/java/com/oddlabs/tt/landscape/World.java` | `getGameMillis()` and `getGameMillisPerTick()`: a counter of the game time played (what each tick covered at the game speed then in effect), which `tick` adds to between its two passes. AI logs, game recordings and the harness's rules count game time with it at every speed; the simulation never reads it. |
@@ -114,7 +114,7 @@ changing the harness, or merging an engine change:
 ```bash
 ./aisim.sh lint starter chaos                                   # both ok
 rm -rf aisim/runs/check-*                                       # the run names below are single-use
-# replays of the same build: VERIFIED, for a 1 vs 1 run, a 2 vs 2 run, a free-for-all and 32 players
+# replays of the same build: VERIFIED, for a 1 vs 1 run, a 2 vs 2 run, a free-for-all, 32 players and 64 teams
 ./aisim.sh batch --players "hard vs normal" --seeds 1..3 --name check-replay && ./aisim.sh replay check-replay s2-1
 ./aisim.sh batch --players "hard easy vs normal*2" --seeds 1..2 --size small --minutes 10 --name check-teams &&
     ./aisim.sh replay check-teams s1-1
@@ -122,12 +122,22 @@ rm -rf aisim/runs/check-*                                       # the run names 
     ./aisim.sh replay check-free-for-all s1-2
 # headless plays every game as the game's own code path does (headless=false needs GL 4.1 and an audio device):
 # compare prints "identical games 3"
-./aisim.sh batch --players "hard/n*2 vs hard*2 vs normal/n" --size medium --seeds 1..3 --side 0 --minutes 20 \n    --name check-headless
-AISIM_JAVA_OPTS=-Dcom.oddlabs.tt.headless=false ./aisim.sh batch --players "hard/n*2 vs hard*2 vs normal/n" \n    --size medium --seeds 1..3 --side 0 --minutes 20 --name check-headless-off
+./aisim.sh batch --players "hard/n*2 vs hard*2 vs normal/n" --size medium --seeds 1..3 --side 0 --minutes 20 \
+    --name check-headless
+AISIM_JAVA_OPTS=-Dcom.oddlabs.tt.headless=false ./aisim.sh batch --players "hard/n*2 vs hard*2 vs normal/n" \
+    --size medium --seeds 1..3 --side 0 --minutes 20 --name check-headless-off
 ./aisim.sh compare check-headless-off check-headless
-# 32 players, beyond the skirmish menu's 12: the engine must still build and play them
+# 32 players and 64 teams, beyond the skirmish menu's 12: the engine must still build and play them; headless, teams
+# 60 and up share UnitGrid's last cell tag, so 64 teams must also play as the game's own code path does: compare
+# prints "identical games 2"
 ./aisim.sh batch --players "hard*16 vs normal*16" --size large --seeds 3 --side 5 --minutes 3 --name check-32-players &&
     ./aisim.sh replay check-32-players s3-5
+ffa="$(printf 'hard vs %.0s' {1..63})hard"                      # 64 teams of one hard each
+./aisim.sh batch --players "$ffa" --size large --seeds 1..2 --side 0 --minutes 15 --name check-64-teams &&
+    ./aisim.sh replay check-64-teams s1-0
+AISIM_JAVA_OPTS=-Dcom.oddlabs.tt.headless=false ./aisim.sh batch --players "$ffa" --size large --seeds 1..2 --side 0 \
+    --minutes 15 --name check-64-teams-off
+./aisim.sh compare check-64-teams-off check-64-teams
 # faults: chaos:nondet=1 replays with some MISMATCH; crash rows with .err files, exit 1; a hang row; the bad param
 # aborts the run, exit 2; swallowed errors and counters in the summary
 ./aisim.sh batch --players "chaos:nondet=1 vs hard" --seeds 1..3 --minutes 6 --name check-nondeterminism

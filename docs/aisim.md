@@ -206,7 +206,7 @@ refuses runs against different versions.
 
 ## Players
 
-`--players` names every player and the teams they form: teams separated by `vs`, players by spaces, 2 to 32
+`--players` names every player and the teams they form: teams separated by `vs`, players by spaces, 2 to 64
 players in all. Quote it.
 
 ```bash
@@ -242,9 +242,12 @@ players in all. Quote it.
   keep the other teams: `compare` refuses runs whose other teams differ.
 - **More than 12 players** goes beyond the skirmish menu, which stops at 12; the engine plays them the same way, starts
   close together on smaller maps included. A run notes (`!!`) when its maps are more crowded than any menu game (12
-  players on a small map, as crowded as 24 on a medium one), and plays them as they are. Such games take more: a map
-  is as many games as there are players (`--seeds 1..60` with 32 players is 1920 games; `--side` plays one start), a
-  16 vs 16 game costs about 20-30 s of CPU, and each worker gets a 1 GB heap.
+  players on a small map, as crowded as 24 on a medium one), and plays them as they are. Small maps have no room for
+  every start of more than about 16 players on some seeds (5 in 12 at 32 players, every one tried from 56): the game's
+  map generator fails on them, their games are failed rows, and a run notes that too. Medium, large and huge maps
+  take all 64 (none of 24 medium or 24 large maps failed). Such games take more: a map is as many games as there are
+  players (`--seeds 1..60` with 32 players is 1920 games; `--side` plays one start), a 16 vs 16 game costs about
+  20-30 s of CPU and a 32 vs 32 game of hards about 30 s (6100 units at most), and each worker gets a 1 GB heap.
 
 ## Maps
 
@@ -560,7 +563,7 @@ The same list as `./aisim.sh help`:
 ./aisim.sh lab     FILE.java [args]
 ./aisim.sh freeze  TAG NAME|CLASS [--from DIR|JAR]
 ./aisim.sh gui     [--stale-ok] SPEC [game args]
---players: the teams, separated by vs, each one or more players P; 2..32 players in all. Teams are named
+--players: the teams, separated by vs, each one or more players P; 2..64 players in all. Teams are named
   A, B, C, ... in that order; team A is the one summary and compare report. Games play on until one team
   is left, or to the time limit.
   e.g. "myai vs hard", "myai vs hard*3", "myai hard vs normal*2 easy", "myai vs hard vs normal"

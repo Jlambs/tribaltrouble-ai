@@ -92,7 +92,7 @@ public final class Aisim {
               lab     FILE.java [args]           run your own tool (lab/NAME/) on the last build's class path
               freeze  TAG NAME|CLASS [--from DIR|JAR]   freeze an AI package as opponent @TAG
               gui     [--stale-ok] SPEC [game args]     play the game yourself; SPEC plays the skirmish Hard slots
-            --players: the teams, separated by vs, each one or more players P; 2..32 players in all. Teams are named
+            --players: the teams, separated by vs, each one or more players P; 2..64 players in all. Teams are named
               A, B, C, ... in that order; team A is the one summary and compare report. Games play on until one team
               is left, or to the time limit.
               e.g. "myai vs hard", "myai vs hard*3", "myai hard vs normal*2 easy", "myai vs hard vs normal"
@@ -128,6 +128,11 @@ public final class Aisim {
     private static final int DEFAULT_MINUTES = 360;
     private static final int MAX_MINUTES = 600;
     private static final int MAX_RUN_NAME = 40;
+    /**
+     * The most players every small map tried (12 seeds) has room for. Past it, the game's map generator finds no
+     * building ground for some starts (Landscape.generateUnitLocations) and fails, on more maps the more players.
+     */
+    private static final int SMALL_MAP_ROOM = 16;
     /** The time part of a default run name. */
     private static final DateTimeFormatter RUN_TIME = DateTimeFormatter.ofPattern("MMdd-HHmmss");
 
@@ -389,6 +394,12 @@ public final class Aisim {
             System.out.println("!! " + lineup.size() + " players on " + String.join(" and ", crowded) + """
                      maps: their starts are closer together than in any skirmish menu game (at most 12 players on \
                     small, 24 on medium)""");
+        }
+        if (lineup.size() > SMALL_MAP_ROOM && crowded.contains(Job.SIZES.get(0))) {
+            System.out.println("!! " + lineup.size() + """
+                     players do not fit on every small map: the game's map generator fails on those that have too \
+                    little building ground for every start (5 in 12 at 32 players, every one tried from 56), and \
+                    their games are failed rows""");
         }
     }
 
